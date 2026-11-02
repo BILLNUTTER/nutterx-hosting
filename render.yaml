@@ -12,7 +12,7 @@ services:
     name: nutterx-hosting
     runtime: node
     buildCommand: >-
-      npm install -g pnpm@9 &&
+      npm install -g pnpm@10.26.1 &&
       pnpm install --frozen-lockfile &&
       pnpm run typecheck:libs &&
       pnpm --filter @workspace/api-server run build &&

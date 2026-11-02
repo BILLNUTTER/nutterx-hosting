@@ -60,3 +60,8 @@ The database schema is initialized by the API when it connects. Heroku's
 filesystem is ephemeral, so repository clones under `APPS_DIR` are recreated
 when the dyno restarts. This prepares the code for Heroku; it does not create a
 Heroku app or copy data from the current Replit database.
+
+Heroku exposes the web dyno's `PORT`, not the extra ports used by processes
+started for customer apps. The Nutterx dashboard and API run on Heroku, but
+those child apps do not receive public URLs from this setup. Public customer
+app previews need a reverse-proxy route or separate Heroku apps.

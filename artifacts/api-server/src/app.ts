@@ -13,6 +13,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app: Express = express();
 
+// Production platforms such as Heroku terminate TLS at a trusted proxy.
+if (process.env.NODE_ENV === "production") app.set("trust proxy", 1);
+
 app.use(
   pinoHttp({
     logger,
