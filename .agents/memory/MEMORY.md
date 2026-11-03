@@ -1,1 +1,2 @@
 - [OpenAPI codegen availability](openapi-codegen-availability.md) — Replit’s package firewall currently denies Orval, so generated clients may be unavailable.
+- [MongoDB Atlas network access](mongodb-atlas-network-access.md) — Replit egress is not static; use a controlled proxy or private egress for production allowlists.
