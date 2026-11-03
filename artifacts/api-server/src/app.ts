@@ -5,7 +5,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import router from "./routes/index.js";
 import { logger } from "./lib/logger.js";
-import { connectDb } from "@workspace/db";
+import { connectMongo as connectDb } from "@workspace/mongo";
 import { startSubscriptionCron } from "./services/subscriptionCron.js";
 import { recoverApps } from "./services/processManager.js";
 

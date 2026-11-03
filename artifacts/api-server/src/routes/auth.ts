@@ -1,8 +1,7 @@
 import { Router, type IRouter } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { eq, and } from "drizzle-orm";
-import { connectDb, db, users, passwordResetRequests } from "@workspace/db";
+import { connectMongo as connectDb, db, users, passwordResetRequests, eq, and } from "@workspace/mongo";
 import { requireAuth } from "../middlewares/auth.js";
 import { getJwtSigningSecret } from "../lib/jwtSecrets.js";
 

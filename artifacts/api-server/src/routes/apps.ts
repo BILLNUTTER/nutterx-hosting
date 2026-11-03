@@ -1,8 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import slugify from "slugify";
-import { eq, and, desc, asc, gt } from "drizzle-orm";
-import { connectDb, db, apps, logs } from "@workspace/db";
-import type { App } from "@workspace/db";
+import { connectMongo as connectDb, db, apps, logs, eq, and, desc, asc, gt } from "@workspace/mongo";
+import type { IApp as App } from "@workspace/mongo";
 import { requireAuth } from "../middlewares/auth.js";
 import { startApp, stopApp, restartApp, subscribeToLogs } from "../services/processManager.js";
 import { encrypt, decrypt } from "../lib/crypto.js";

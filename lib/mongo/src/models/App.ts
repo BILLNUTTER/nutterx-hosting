@@ -7,7 +7,7 @@ export type AppStatus = "idle" | "installing" | "running" | "stopped" | "crashed
 
 export interface IApp extends Document {
   _id: Types.ObjectId;
-  owner: Types.ObjectId;
+  ownerId: string;
   name: string;
   repoUrl: string;
   branch: string;
@@ -28,7 +28,7 @@ export interface IApp extends Document {
 
 const appSchema = new Schema<IApp>(
   {
-    owner: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    ownerId: { type: String, required: true, index: true },
     name: { type: String, required: true, trim: true },
     repoUrl: { type: String, required: true, trim: true },
     branch: { type: String, default: "main", trim: true },

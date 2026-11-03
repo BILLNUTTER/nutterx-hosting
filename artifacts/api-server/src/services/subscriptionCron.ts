@@ -1,5 +1,4 @@
-import { eq, and, lte } from "drizzle-orm";
-import { connectDb, db, subscriptions, apps } from "@workspace/db";
+import { connectMongo as connectDb, db, subscriptions, apps, eq, and, lte } from "@workspace/mongo";
 import { stopApp } from "./processManager.js";
 
 let cronStarted = false;

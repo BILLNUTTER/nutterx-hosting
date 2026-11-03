@@ -25,7 +25,9 @@ export function connectMongo(): Promise<void> {
       // Fail fast if all pool slots are busy rather than queuing forever.
       waitQueueTimeoutMS: 8000,
     })
-    .then(() => undefined)
+    .then(() => {
+      console.log("[db] Connected to MongoDB");
+    })
     .catch((err) => {
       // Reset so the next caller triggers a fresh attempt.
       connectPromise = null;
@@ -40,3 +42,4 @@ export function getMongoose() {
 }
 
 export * from "./models/index";
+export * from "./query";

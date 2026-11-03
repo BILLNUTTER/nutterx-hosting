@@ -4,9 +4,8 @@ import net from "net";
 import path from "path";
 import os from "os";
 import { EventEmitter } from "events";
-import { eq, or, sql } from "drizzle-orm";
-import { connectDb, db, apps, logs } from "@workspace/db";
-import type { App } from "@workspace/db";
+import { connectMongo as connectDb, db, apps, logs, eq, or, pruneOldLogs } from "@workspace/mongo";
+import type { IApp as App } from "@workspace/mongo";
 import { decrypt } from "../lib/crypto.js";
 
 export interface LogEvent {
@@ -120,10 +119,12 @@ async function writeLog(appId: string, line: string, stream: "stdout" | "stderr"
     await connectDb();
     await db.insert(logs).values({ appId, line, stream, timestamp });
     // Trim old logs: keep at most 500 per app (fire-and-forget)
-    db.execute(
-      sql`DELETE FROM logs WHERE app_id = ${appId} AND id NOT IN (SELECT id FROM logs WHERE app_id = ${appId} ORDER BY timestamp DESC LIMIT 500)`
-    ).catch(() => {});
-  } catch {}
+    void pruneOldLogs(appId, 500).catch((error) => {
+      console.warn("[logs] Failed to prune old MongoDB log rows", error);
+    });
+  } catch (error) {
+    console.warn("[logs] Failed to persist MongoDB log row", error);
+  }
 }
 
 export type AppStatus = "idle" | "installing" | "running" | "stopped" | "crashed" | "error";

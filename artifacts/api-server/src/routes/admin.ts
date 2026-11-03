@@ -2,12 +2,12 @@ import { Router, type IRouter, type Request, type Response, type NextFunction } 
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { getJwtSigningSecret } from "../lib/jwtSecrets.js";
-import { eq, and, desc, gt, inArray, or, sql } from "drizzle-orm";
+import { eq, and, desc, gt, inArray, or, sql } from "@workspace/mongo";
 import {
-  connectDb, db,
+  connectMongo as connectDb, db,
   users, apps, logs, passwordResetRequests, payments, subscriptions, pesapalSettings,
-} from "@workspace/db";
-import type { App } from "@workspace/db";
+} from "@workspace/mongo";
+import type { IApp as App } from "@workspace/mongo";
 import slugify from "slugify";
 import { startApp, stopApp, restartApp, subscribeToLogs } from "../services/processManager.js";
 import { encrypt, decrypt } from "../lib/crypto.js";

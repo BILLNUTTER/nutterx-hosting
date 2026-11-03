@@ -1,30 +1,30 @@
 import mongoose, { type Document, type Model, Schema } from "mongoose";
 
-export type SubscriptionStatus = "active" | "expired";
+export type SubscriptionStatus = "active" | "expired" | "cancelled";
 
 export interface ISubscription extends Document {
-  userId: mongoose.Types.ObjectId;
+  userId: string;
   email: string;
   status: SubscriptionStatus;
   paidAt: Date;
   expiresAt: Date;
   amount: number;
   currency: string;
-  paymentId: mongoose.Types.ObjectId;
+  paymentId?: string;
   createdAt: Date;
   updatedAt: Date;
 }
 
 const subscriptionSchema = new Schema<ISubscription>(
   {
-    userId: { type: Schema.Types.ObjectId, required: true, ref: "User" },
+    userId: { type: String, required: true, index: true },
     email: { type: String, required: true },
-    status: { type: String, enum: ["active", "expired"], default: "active" },
+    status: { type: String, enum: ["active", "expired", "cancelled"], default: "active" },
     paidAt: { type: Date, required: true },
     expiresAt: { type: Date, required: true },
     amount: { type: Number, required: true },
     currency: { type: String, default: "KES" },
-    paymentId: { type: Schema.Types.ObjectId, ref: "Payment" },
+    paymentId: { type: String },
   },
   { timestamps: true }
 );

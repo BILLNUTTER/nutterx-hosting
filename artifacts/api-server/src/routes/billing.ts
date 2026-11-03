@@ -1,7 +1,6 @@
 import { Router, type IRouter } from "express";
 import { randomUUID } from "crypto";
-import { eq, and, gt } from "drizzle-orm";
-import { connectDb, db, payments, pesapalSettings, subscriptions, apps } from "@workspace/db";
+import { connectMongo as connectDb, db, payments, pesapalSettings, subscriptions, apps, eq, and, gt } from "@workspace/mongo";
 import { requireAuth } from "../middlewares/auth.js";
 import {
   getPesapalToken,

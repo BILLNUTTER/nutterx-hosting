@@ -3,7 +3,7 @@ import mongoose, { type Document, type Model, Schema } from "mongoose";
 export type PaymentStatus = "pending" | "completed" | "failed" | "invalid";
 
 export interface IPayment extends Document {
-  userId: mongoose.Types.ObjectId;
+  userId: string;
   email: string;
   phone: string;
   amount: number;
@@ -18,7 +18,7 @@ export interface IPayment extends Document {
 
 const paymentSchema = new Schema<IPayment>(
   {
-    userId: { type: Schema.Types.ObjectId, required: true, ref: "User" },
+    userId: { type: String, required: true, index: true },
     email: { type: String, required: true },
     phone: { type: String, default: "" },
     amount: { type: Number, required: true },
