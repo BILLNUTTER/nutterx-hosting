@@ -6,7 +6,8 @@ Vite-built frontend from the same origin. Heroku supplies the listening `PORT`.
 ## Requirements
 
 - A Heroku app with the Node.js buildpack.
-- A Heroku Postgres add-on attached to that app. It provides `DATABASE_URL`.
+- A MongoDB deployment reachable from Heroku. Set its connection URI as
+  `MONGODB_URI` in Heroku Config Vars.
 - The repository root pushed to Heroku; do not deploy an individual workspace
   package as the app root.
 
@@ -21,7 +22,7 @@ Set the runtime variables in Heroku:
 
 - `NODE_ENV=production`
 - `APPS_DIR=/tmp/nutterx-apps`
-- `DATABASE_URL` (provided by Heroku Postgres)
+- `MONGODB_URI` (MongoDB connection URI; configure it as a secret)
 - `JWT_SECRET`
 - `JWT_REFRESH_SECRET`
 - `ENCRYPTION_KEY`
@@ -45,8 +46,8 @@ management do not require them.
 
 ## Deploy
 
-After creating the Heroku app and attaching Postgres, add its Git remote and
-push the repository root:
+After creating the Heroku app and setting its config vars, add its Git remote
+and push the repository root:
 
 ```sh
 heroku git:remote --app YOUR_APP_NAME
@@ -56,10 +57,11 @@ git push heroku HEAD:main
 Check the build and startup logs with `heroku logs --tail --app YOUR_APP_NAME`.
 The API health endpoint is `/api/healthz`.
 
-The database schema is initialized by the API when it connects. Heroku's
-filesystem is ephemeral, so repository clones under `APPS_DIR` are recreated
-when the dyno restarts. This prepares the code for Heroku; it does not create a
-Heroku app or copy data from the current Replit database.
+Mongoose models create the MongoDB collections and indexes used by the API.
+The existing PostgreSQL database is not modified, and its records are not
+copied into MongoDB. Heroku's filesystem is ephemeral, so repository clones
+under `APPS_DIR` are recreated when the dyno restarts. This prepares the code
+for Heroku; it does not create a Heroku app or migrate existing database data.
 
 Heroku exposes the web dyno's `PORT`, not the extra ports used by processes
 started for customer apps. The Nutterx dashboard and API run on Heroku, but

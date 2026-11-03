@@ -323,10 +323,20 @@ class UpdateBuilder implements PromiseLike<any> {
       .then((document) => (document ? [serializeDocument(document as Record<string, any>)] : []));
   }
 
+  catch<TResult = never>(
+    onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | null
+  ): Promise<any | TResult> {
+    return this.execute().catch(onrejected ?? undefined);
+  }
+
   then<TResult1 = any, TResult2 = never>(
     onfulfilled?: ((value: any) => TResult1 | PromiseLike<TResult1>) | null,
     onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null
   ): Promise<TResult1 | TResult2> {
+    return this.execute().then(onfulfilled ?? undefined, onrejected ?? undefined);
+  }
+
+  private execute() {
     if (!this.updateValues) throw new Error("MongoDB update is missing values");
     return modelFor(this.table)
       .updateMany(
@@ -334,8 +344,7 @@ class UpdateBuilder implements PromiseLike<any> {
         { $set: this.updateValues },
         { runValidators: true }
       )
-      .exec()
-      .then(onfulfilled ?? undefined, onrejected ?? undefined);
+      .exec();
   }
 }
 

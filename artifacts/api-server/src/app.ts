@@ -54,11 +54,11 @@ if (process.env.NODE_ENV === "production") {
 }
 
 connectDb().then(() => {
-  logger.info("Connected to PostgreSQL");
+  logger.info("Connected to MongoDB");
   startSubscriptionCron();
   recoverApps().catch((err) => logger.error({ err }, "App recovery failed"));
 }).catch((err) => {
-  logger.error({ err }, "Failed to connect to PostgreSQL");
+  logger.error({ err }, "Failed to connect to MongoDB");
 });
 
 export default app;

@@ -24,11 +24,11 @@ services:
       - key: NODE_ENV
         value: production
       # App clones live in /tmp — ephemeral, re-created on restart by recoverApps()
-      # App data is stored in PostgreSQL; cloned repositories are ephemeral.
+      # App records are stored in MongoDB; cloned repositories are ephemeral.
       - key: APPS_DIR
         value: /tmp/nutterx-apps
       # ── Secrets: add these in the Render dashboard ─────────────────────────
-      - key: DATABASE_URL
+      - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET
         sync: false

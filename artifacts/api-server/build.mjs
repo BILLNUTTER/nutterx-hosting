@@ -22,18 +22,15 @@ async function buildAll() {
     outExtension: { ".js": ".mjs" },
     logLevel: "info",
     // Externalize only the direct npm runtime dependencies of api-server.
-    // @workspace/* and their transitive deps (e.g. zod) stay bundled so
-    // Node.js can resolve them from the dist output directory.
+    // @workspace/* packages stay bundled; mongoose is an API runtime dependency.
     external: [
       "*.node",
       "bcrypt",
       "cookie-parser",
       "cors",
-      "drizzle-orm",
-      "drizzle-orm/*",
       "express",
       "jsonwebtoken",
-      "pg",
+      "mongoose",
       "pino",
       "pino-http",
       "slugify",

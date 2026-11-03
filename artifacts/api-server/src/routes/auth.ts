@@ -165,7 +165,7 @@ router.post("/auth/refresh", async (req, res) => {
     const accessToken = signAccess(user.id, user.email);
     const nextRefreshToken = signRefresh(user.id, user.email);
     const nextTokens = [
-      ...(user.refreshTokens ?? []).filter((token) => token !== refreshToken),
+          ...(user.refreshTokens ?? []).filter((token: string) => token !== refreshToken),
       nextRefreshToken,
     ].slice(-10);
 
@@ -186,7 +186,7 @@ router.post("/auth/logout", requireAuth, async (req, res) => {
     const { refreshToken } = req.body as { refreshToken: string };
     const [user] = await db.select().from(users).where(eq(users.id, req.user!.userId)).limit(1);
     if (user && refreshToken) {
-      const newTokens = (user.refreshTokens ?? []).filter((t) => t !== refreshToken);
+      const newTokens = (user.refreshTokens ?? []).filter((t: string) => t !== refreshToken);
       await db.update(users)
         .set({ refreshTokens: newTokens, updatedAt: new Date() })
         .where(eq(users.id, user.id));

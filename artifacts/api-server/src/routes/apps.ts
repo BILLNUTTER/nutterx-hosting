@@ -391,7 +391,9 @@ router.put("/apps/:id/env", requireAuth, async (req: Request, res: Response) => 
       return;
     }
 
-    const existingByKey = new Map((currentApp.envVars ?? []).map((item) => [item.key, item.value]));
+    const existingByKey = new Map<string, string>(
+      (currentApp.envVars ?? []).map((item: { key: string; value: string }) => [item.key, item.value])
+    );
     const encryptedEnvVars = envVars
       .filter((item) => item.key?.trim())
       .map((item) => ({

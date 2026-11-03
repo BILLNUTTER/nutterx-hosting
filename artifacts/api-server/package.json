@@ -17,6 +17,7 @@
     "cors": "^2",
     "express": "^5",
     "jsonwebtoken": "^9.0.3",
+    "mongoose": "^8.23.0",
     "pino": "^9",
     "pino-http": "^10",
     "slugify": "^1.6.8"
