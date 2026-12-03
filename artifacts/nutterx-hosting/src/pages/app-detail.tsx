@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { useLocation, useParams } from "wouter";
 import { AppLayout } from "@/components/AppLayout";
 import { StatusBadge } from "@/components/StatusBadge";
-import { useGetApp, useStartApp, useStopApp, useRestartApp, useDeleteApp, useUpdateEnvVars, getGetAppQueryKey, getGetEnvTemplateQueryKey, useGetEnvTemplate } from "@workspace/api-client-react";
+import { useGetApp, useStartApp, useStopApp, useRestartApp, useDeleteApp, useUpdateEnvVars, getGetAppQueryKey, getGetEnvTemplateQueryKey, getListAppsQueryKey, useGetEnvTemplate } from "@workspace/api-client-react";
 import { useLogStream } from "@/hooks/use-log-stream";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -48,7 +48,7 @@ export default function AppDetail() {
   const { mutate: restartApp, isPending: isRestarting } = useRestartApp({
     mutation: { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetAppQueryKey(id!) }) }
   });
-  const { mutateAsync: deleteApp } = useDeleteApp();
+  const { mutateAsync: deleteApp, isPending: isDeleting } = useDeleteApp();
   const { mutateAsync: updateEnvVars, isPending: isUpdatingEnv } = useUpdateEnvVars();
 
   const { logs, clearLogs } = useLogStream(id!);
@@ -101,14 +101,21 @@ export default function AppDetail() {
   };
 
   const handleDelete = async () => {
-    if (deleteConfirmName !== app?.name) return;
+    if (isDeleting || deleteConfirmName !== app?.name) return;
     try {
       await deleteApp({ id: id! });
+      await queryClient.invalidateQueries({ queryKey: getListAppsQueryKey() });
+      queryClient.removeQueries({ queryKey: getGetAppQueryKey(id!) });
       toast({ title: "App deleted successfully" });
       setLocation("/dashboard");
     } catch (e: any) {
       toast({ title: "Failed to delete app", description: e.message, variant: "destructive" });
     }
+  };
+
+  const openDeleteConfirmation = () => {
+    setDeleteConfirmName("");
+    setIsDeleteDialogOpen(true);
   };
 
   const handleSaveEnv = async () => {
@@ -172,6 +179,13 @@ export default function AppDetail() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={openDeleteConfirmation}
+            className="gap-2 border-destructive/30 text-destructive hover:border-destructive/60 hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 className="w-4 h-4" /> Delete
+          </Button>
           {!isProcessActive ? (
             <Button 
               onClick={handleStart}
@@ -432,55 +446,17 @@ export default function AppDetail() {
                 <div className="border border-destructive/20 rounded-lg p-4 flex items-center justify-between gap-4">
                   <div>
                     <p className="text-sm font-medium">Delete this application</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Removes the app, all logs, and configuration permanently.</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Stops it and permanently removes its files, logs, and configuration.</p>
                   </div>
                   <Button
                     variant="destructive"
                     size="sm"
                     className="flex-shrink-0 gap-2"
-                    onClick={() => { setDeleteConfirmName(""); setIsDeleteDialogOpen(true); }}
+                    onClick={openDeleteConfirmation}
                   >
                     <Trash2 className="w-4 h-4" /> Delete App
                   </Button>
                 </div>
-
-                <Dialog open={isDeleteDialogOpen} onOpenChange={(open) => { setIsDeleteDialogOpen(open); if (!open) setDeleteConfirmName(""); }}>
-                  <DialogContent className="border-destructive/30 sm:max-w-md">
-                    <DialogHeader>
-                      <DialogTitle className="text-destructive">Delete application</DialogTitle>
-                      <DialogDescription className="pt-1">
-                        This action <strong>cannot be undone</strong>. This will permanently delete the{" "}
-                        <strong className="text-foreground">{app.name}</strong> application, all its logs, and configuration.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="mt-2 space-y-3">
-                      <p className="text-sm text-muted-foreground">
-                        Please type <strong className="font-mono text-foreground">{app.name}</strong> to confirm.
-                      </p>
-                      <Input
-                        placeholder={app.name}
-                        value={deleteConfirmName}
-                        onChange={(e) => setDeleteConfirmName(e.target.value)}
-                        className="font-mono bg-black/30 border-destructive/30 focus-visible:border-destructive/60 focus-visible:ring-destructive/20"
-                        onKeyDown={(e) => e.key === "Enter" && deleteConfirmName === app.name && handleDelete()}
-                        autoFocus
-                      />
-                    </div>
-                    <DialogFooter className="mt-4 gap-2">
-                      <Button variant="outline" onClick={() => { setIsDeleteDialogOpen(false); setDeleteConfirmName(""); }}>
-                        Cancel
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        disabled={deleteConfirmName !== app.name}
-                        onClick={handleDelete}
-                        className="gap-2"
-                      >
-                        <Trash2 className="w-4 h-4" /> Delete this application
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
               </Card>
             </div>
 
@@ -516,6 +492,56 @@ export default function AppDetail() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={isDeleteDialogOpen}
+        onOpenChange={(open) => {
+          if (isDeleting) return;
+          setIsDeleteDialogOpen(open);
+          if (!open) setDeleteConfirmName("");
+        }}
+      >
+        <DialogContent className="border-destructive/30 sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Delete application</DialogTitle>
+            <DialogDescription className="pt-1">
+              This action <strong>cannot be undone</strong>. This will stop and permanently delete the{" "}
+              <strong className="text-foreground">{app.name}</strong> application, its deployment files, logs, and configuration.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Please type <strong className="font-mono text-foreground">{app.name}</strong> to confirm.
+            </p>
+            <Input
+              placeholder={app.name}
+              value={deleteConfirmName}
+              onChange={(e) => setDeleteConfirmName(e.target.value)}
+              className="font-mono bg-black/30 border-destructive/30 focus-visible:border-destructive/60 focus-visible:ring-destructive/20"
+              onKeyDown={(e) => e.key === "Enter" && deleteConfirmName === app.name && handleDelete()}
+              autoFocus
+            />
+          </div>
+          <DialogFooter className="mt-4 gap-2">
+            <Button
+              variant="outline"
+              disabled={isDeleting}
+              onClick={() => { setIsDeleteDialogOpen(false); setDeleteConfirmName(""); }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deleteConfirmName !== app.name || isDeleting}
+              onClick={handleDelete}
+              className="gap-2"
+            >
+              {isDeleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              {isDeleting ? "Deleting…" : "Delete this application"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }

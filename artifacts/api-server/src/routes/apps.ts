@@ -3,7 +3,7 @@ import slugify from "slugify";
 import { connectMongo as connectDb, db, apps, logs, eq, and, desc, asc, gt } from "@workspace/mongo";
 import type { IApp as App } from "@workspace/mongo";
 import { requireAuth } from "../middlewares/auth.js";
-import { startApp, stopApp, restartApp, subscribeToLogs } from "../services/processManager.js";
+import { startApp, stopApp, restartApp, deleteAppRuntime, subscribeToLogs } from "../services/processManager.js";
 import { encrypt, decrypt } from "../lib/crypto.js";
 
 const router: IRouter = Router();
@@ -366,8 +366,7 @@ router.delete("/apps/:id", requireAuth, async (req: Request, res: Response) => {
       return;
     }
 
-    try { await stopApp(app.id); } catch {}
-
+    await deleteAppRuntime(app);
     await db.delete(logs).where(eq(logs.appId, app.id));
     await db.delete(apps).where(eq(apps.id, app.id));
     res.json({ message: "App deleted successfully" });

@@ -63,7 +63,47 @@ function getAppDir(slug: string): string {
 }
 
 function removeDir(dir: string): Promise<void> {
-  return new Promise((resolve) => { rm(dir, { recursive: true, force: true }, () => resolve()); });
+  return new Promise((resolve, reject) => {
+    rm(dir, { recursive: true, force: true }, (err) => err ? reject(err) : resolve());
+  });
+}
+
+export async function removeAppFiles(slug: string): Promise<void> {
+  const appsRoot = path.resolve(APPS_DIR);
+  const appDir = path.resolve(appsRoot, slug);
+  if (path.dirname(appDir) !== appsRoot) {
+    throw new Error("Invalid app directory");
+  }
+  await removeDir(appDir);
+}
+
+function terminateChildProcess(proc: ChildProcess, graceMs = 5_000): Promise<void> {
+  if (proc.exitCode !== null || proc.signalCode !== null) return Promise.resolve();
+
+  return new Promise((resolve) => {
+    let graceTimer: ReturnType<typeof setTimeout> | undefined;
+    let forceTimer: ReturnType<typeof setTimeout> | undefined;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (graceTimer) clearTimeout(graceTimer);
+      if (forceTimer) clearTimeout(forceTimer);
+      proc.off("close", finish);
+      resolve();
+    };
+
+    proc.once("close", finish);
+    killProcessTree(proc, "SIGTERM");
+    graceTimer = setTimeout(() => {
+      if (proc.exitCode === null && proc.signalCode === null) {
+        killProcessTree(proc, "SIGKILL");
+        forceTimer = setTimeout(finish, 1_000);
+      } else {
+        finish();
+      }
+    }, graceMs);
+  });
 }
 
 const PORT_RANGE_START = 4000;
@@ -165,7 +205,12 @@ function emitLines(appId: string, chunk: Buffer, stream: "stdout" | "stderr" | "
 async function runCommand(cmd: string, args: string[], cwd: string, appId: string, env?: Record<string, string>): Promise<void> {
   return new Promise((resolve, reject) => {
     if (stopRequested.has(appId)) { reject(new Error("Build cancelled by user")); return; }
-    const proc = spawn(cmd, args, { cwd, env: env ?? process.env, shell: true });
+    const proc = spawn(cmd, args, {
+      cwd,
+      env: env ?? process.env,
+      shell: true,
+      detached: process.platform !== "win32",
+    });
     let stderrTail = "";
     buildProcs.set(appId, proc);
     proc.stdout?.on("data", (d: Buffer) => emitLines(appId, d, "system"));
@@ -179,6 +224,14 @@ async function runCommand(cmd: string, args: string[], cwd: string, appId: strin
       else if (code === null && stopRequested.has(appId)) reject(new Error("Build cancelled by user"));
       else if (/Blocked by Security Policy|package-firewall\.replit\.internal|Socket Security Policy/i.test(stderrTail)) {
         reject(new Error("Dependency installation was blocked by Replit's package security policy. Review the denied package in Console Logs, update it in the repository, then retry."));
+      }
+      else if (code === 127) {
+        const missingCommand = stderrTail.match(/(?:^|\n)(?:\/bin\/sh|sh):\s*\d+:\s*([^:\s]+):\s*(?:not found|command not found)/i)?.[1];
+        reject(new Error(
+          missingCommand
+            ? `Command "${missingCommand}" is not installed on the host. Install it in the server runtime, then retry.`
+            : "A required deployment command was not found (exit code 127). Check that Git and the repository's package manager are installed on the host.",
+        ));
       }
       else reject(new Error(`Process exited with code ${code}`));
     });
@@ -248,7 +301,12 @@ async function spawnProcess(app: App, appDir: string, pm: string): Promise<void>
 
   // Spawn first — never let a DB write block the process from starting
   installingApps.delete(appId);
-  const proc = spawn(startBin, startArgs, { cwd: appDir, env: envVars, shell: true });
+  const proc = spawn(startBin, startArgs, {
+    cwd: appDir,
+    env: envVars,
+    shell: true,
+    detached: process.platform !== "win32",
+  });
   const entry: RunningProcess = { process: proc, appId, restartCount: 0, stopped: false };
   processes.set(appId, entry);
 
@@ -440,26 +498,34 @@ export async function stopApp(appId: string): Promise<void> {
   installingApps.delete(appId);
 
   const buildProc = buildProcs.get(appId);
-  if (buildProc && !buildProc.killed) {
-    buildProc.kill("SIGTERM");
-    setTimeout(() => { if (!buildProc.killed) buildProc.kill("SIGKILL"); }, 3000);
+  if (buildProc) {
+    await terminateChildProcess(buildProc);
     buildProcs.delete(appId);
+    await setStatus(appId, "stopped");
+    return;
   }
 
   const entry = processes.get(appId);
   if (!entry) {
-    if (!buildProc) await setStatus(appId, "stopped");
+    await setStatus(appId, "stopped");
     return;
   }
 
   entry.stopped = true;
-  entry.process.kill("SIGTERM");
-  await new Promise<void>((resolve) => {
-    setTimeout(() => { if (!entry.process.killed) entry.process.kill("SIGKILL"); resolve(); }, 5000);
-  });
+  await terminateChildProcess(entry.process);
   processes.delete(appId);
   await setStatus(appId, "stopped");
   await writeLog(appId, "App stopped by user", "system");
+}
+
+export async function deleteAppRuntime(app: Pick<App, "id" | "slug" | "port">): Promise<void> {
+  await stopApp(app.id);
+  await removeAppFiles(app.slug);
+  if (app.port) reservedPorts.delete(app.port);
+  stopRequested.delete(app.id);
+  installingApps.delete(app.id);
+  processes.delete(app.id);
+  buildProcs.delete(app.id);
 }
 
 export async function restartApp(appId: string): Promise<void> {
