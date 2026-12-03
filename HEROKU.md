@@ -6,6 +6,8 @@ Vite-built frontend from the same origin. Heroku supplies the listening `PORT`.
 ## Requirements
 
 - A Heroku app with the Node.js buildpack.
+- The Heroku Cedar buildpack system, with `heroku-community/apt` before
+  `heroku/nodejs`. Nutterx needs Git at runtime to clone customer repositories.
 - A MongoDB deployment reachable from Heroku. Set its connection URI as
   `MONGODB_URI` in Heroku Config Vars.
 - The repository root pushed to Heroku; do not deploy an individual workspace
@@ -17,6 +19,17 @@ The root `pnpm-lock.yaml` and `packageManager` field select the pinned pnpm
 version. Heroku runs the targeted `heroku-build` script to compile the API,
 build shared library declarations, and create the frontend assets. The root
 `Procfile` starts the API, which also serves the frontend and handles SPA routes.
+
+Add the Apt buildpack before deploying so `Aptfile` installs Git into the
+runtime dyno:
+
+```sh
+heroku buildpacks:add --index 1 heroku-community/apt --app YOUR_APP_NAME
+heroku buildpacks --app YOUR_APP_NAME
+```
+
+Confirm the list has `heroku-community/apt` first and `heroku/nodejs` last.
+The Apt buildpack reads the root `Aptfile`; redeploy after adding it.
 
 Set the runtime variables in Heroku:
 
@@ -38,7 +51,9 @@ heroku config:set NODE_ENV=production APPS_DIR=/tmp/nutterx-apps --app YOUR_APP_
 ```
 
 Keep `ENCRYPTION_KEY` stable. Existing encrypted environment values cannot be
-read if this key changes.
+read if this key changes. If the first attempt to save app variables failed
+because this setting was missing, set it once, then retry saving those values
+from the app's Settings & Env page.
 
 `ADMIN_USERNAME` and `ADMIN_KEY` are optional. Set both if you need the admin
 login; otherwise admin access remains disabled. User sign-up and deployment

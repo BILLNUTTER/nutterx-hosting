@@ -66,8 +66,8 @@ export default function NewApp() {
         );
         if (clean.length) updateEnv.mutate({ id: app.id, data: { envVars: clean } }, {
           onSuccess: finish,
-          onError: () => {
-            toast({ title: "App created, but variables were not saved", description: "Open Settings & Env to add them before starting the app.", variant: "destructive" });
+          onError: (error) => {
+            toast({ title: "App created, but variables were not saved", description: `${error.message} Open Settings & Env to retry after fixing the server configuration.`, variant: "destructive" });
             setLocation(`/apps/${app.id}`);
           },
         }); else finish();

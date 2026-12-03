@@ -302,6 +302,10 @@ router.post("/apps", requireAuth, async (req: Request, res: Response) => {
     res.status(201).json(toApiApp(app));
   } catch (err) {
     req.log.error(err);
+    if (err instanceof Error && err.message === "ENCRYPTION_KEY environment variable is not set") {
+      res.status(503).json({ error: "Server environment encryption is not configured. Set ENCRYPTION_KEY in the server environment, then retry." });
+      return;
+    }
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -410,6 +414,10 @@ router.put("/apps/:id/env", requireAuth, async (req: Request, res: Response) => 
     res.json(toApiApp(app));
   } catch (err) {
     req.log.error(err);
+    if (err instanceof Error && err.message === "ENCRYPTION_KEY environment variable is not set") {
+      res.status(503).json({ error: "Server environment encryption is not configured. Set ENCRYPTION_KEY in the server environment, then retry." });
+      return;
+    }
     res.status(500).json({ error: "Internal server error" });
   }
 });
