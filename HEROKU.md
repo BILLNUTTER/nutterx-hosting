@@ -6,8 +6,6 @@ Vite-built frontend from the same origin. Heroku supplies the listening `PORT`.
 ## Requirements
 
 - A Heroku app with the Node.js buildpack.
-- The Heroku Cedar buildpack system, with `heroku-community/apt` before
-  `heroku/nodejs`. Nutterx needs Git at runtime to clone customer repositories.
 - A MongoDB deployment reachable from Heroku. Set its connection URI as
   `MONGODB_URI` in Heroku Config Vars.
 - The repository root pushed to Heroku; do not deploy an individual workspace
@@ -20,16 +18,10 @@ version. Heroku runs the targeted `heroku-build` script to compile the API,
 build shared library declarations, and create the frontend assets. The root
 `Procfile` starts the API, which also serves the frontend and handles SPA routes.
 
-Add the Apt buildpack before deploying so `Aptfile` installs Git into the
-runtime dyno:
-
-```sh
-heroku buildpacks:add --index 1 heroku-community/apt --app YOUR_APP_NAME
-heroku buildpacks --app YOUR_APP_NAME
-```
-
-Confirm the list has `heroku-community/apt` first and `heroku/nodejs` last.
-The Apt buildpack reads the root `Aptfile`; redeploy after adding it.
+Customer repositories are cloned with Git when the runtime has it. If Git is
+not installed, Nutterx automatically downloads and extracts the selected branch
+from GitHub instead. This fallback does not include `.git` history or Git
+submodules; repositories that require either should use a runtime with Git.
 
 Set the runtime variables in Heroku:
 

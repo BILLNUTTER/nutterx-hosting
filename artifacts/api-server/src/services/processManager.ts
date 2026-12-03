@@ -1,9 +1,12 @@
 import { spawn, exec, execSync, type ChildProcess } from "child_process";
-import { existsSync, mkdirSync, readFileSync, rm } from "fs";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, rm, rmSync } from "fs";
 import net from "net";
 import path from "path";
 import os from "os";
 import { EventEmitter } from "events";
+import { randomUUID } from "crypto";
+import { Readable } from "stream";
+import { pipeline } from "stream/promises";
 import { connectMongo as connectDb, db, apps, logs, eq, or, pruneOldLogs } from "@workspace/mongo";
 import type { IApp as App } from "@workspace/mongo";
 import { decrypt } from "../lib/crypto.js";
@@ -104,6 +107,53 @@ function terminateChildProcess(proc: ChildProcess, graceMs = 5_000): Promise<voi
       }
     }, graceMs);
   });
+}
+
+async function downloadGithubArchive(app: App, branch: string, appDir: string): Promise<void> {
+  let repoUrl: URL;
+  try {
+    repoUrl = new URL(app.repoUrl);
+  } catch {
+    throw new Error("Automatic source downloads require an HTTPS GitHub repository URL.");
+  }
+  if (repoUrl.protocol !== "https:" || repoUrl.hostname.toLowerCase() !== "github.com") {
+    throw new Error("Automatic source downloads require an HTTPS GitHub repository URL.");
+  }
+
+  const [owner, rawRepo] = repoUrl.pathname.split("/").filter(Boolean);
+  const repo = rawRepo?.replace(/\.git$/i, "");
+  if (!owner || !repo) throw new Error("The GitHub repository URL is invalid.");
+
+  const encodedBranch = branch.split("/").map(encodeURIComponent).join("/");
+  const archiveUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/tarball/${encodedBranch}`;
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "NutterxHosting",
+  };
+  if (app.pat) headers.Authorization = `Bearer ${app.pat}`;
+
+  const response = await fetch(archiveUrl, { headers, redirect: "follow" });
+  if (!response.ok) {
+    throw new Error(`GitHub could not provide this repository archive (HTTP ${response.status}). Check the repository, branch, and private-repository access.`);
+  }
+  if (!response.body) throw new Error("GitHub returned an empty repository archive.");
+
+  const archivePath = path.join(os.tmpdir(), `nutterx-${randomUUID()}.tar.gz`);
+  try {
+    await pipeline(
+      Readable.fromWeb(response.body as import("stream/web").ReadableStream),
+      createWriteStream(archivePath),
+    );
+    mkdirSync(appDir, { recursive: true });
+    await runCommand(
+      "tar",
+      ["-xzf", archivePath, "--strip-components=1", "--no-same-owner", "--no-same-permissions", "-C", appDir],
+      os.homedir(),
+      app.id,
+    );
+  } finally {
+    rmSync(archivePath, { force: true });
+  }
 }
 
 const PORT_RANGE_START = 4000;
@@ -400,7 +450,13 @@ export async function startApp(appId: string): Promise<void> {
       : app.repoUrl;
     const branch = app.branch || "main";
     await writeLog(appId, `Cloning repository: ${app.repoUrl} (branch: ${branch})`, "system");
-    await runCommand("git", ["clone", "--depth", "1", "--branch", branch, "--single-branch", cloneUrl, appDir], os.homedir(), appId);
+    try {
+      await runCommand("git", ["clone", "--depth", "1", "--branch", branch, "--single-branch", cloneUrl, appDir], os.homedir(), appId);
+    } catch (err) {
+      if (!(err instanceof Error) || !err.message.startsWith('Command "git" is not installed')) throw err;
+      await writeLog(appId, "Git is unavailable; downloading the selected GitHub branch automatically.", "system");
+      await downloadGithubArchive(app, branch, appDir);
+    }
 
     if (checkAbort(appId)) throw new Error("Build cancelled by user");
 
